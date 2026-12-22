@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { useSdk } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
-import { Icon } from "@/components/ui/icon";
+import { Icon } from "../components/ui/icon";
 import { failedQueuedMessage } from "./needsYou";
 import { createPendingActions } from "./pendingActions";
 

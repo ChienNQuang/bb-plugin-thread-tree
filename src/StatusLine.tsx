@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
-import { Icon } from "@/components/ui/icon";
-import { cn } from "@/lib/utils";
+import { Icon } from "../components/ui/icon";
+import { cn } from "../lib/utils";
 import { RollupGlyph } from "./ThreadGlyph";
 import { statusLook } from "./statusLook";
 import { STATUS_FILTERS, statusSummary, type CloseReason, type StatusFilter, type StatusFilterCounts } from "./statusFilters";

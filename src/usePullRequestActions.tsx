@@ -3,7 +3,7 @@ import { experimental_useRpcKeyedQuery, useBbNavigate, useRpc } from "@get-bb/pl
 import { toast } from "sonner";
 import { z } from "zod";
 import type { rpcContract } from "../server";
-import { Icon } from "@/components/ui/icon";
+import { Icon } from "../components/ui/icon";
 import { pullRequestActions, type PullRequestActions } from "./pullRequestActions";
 import { ActionPill, runPending, usePending } from "./RetryButton";
 import { openThread } from "./navigation";

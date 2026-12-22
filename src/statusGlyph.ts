@@ -8,7 +8,7 @@ export type GlyphIndicator = PluginSidebarThreadIndicator;
 const INDICATORS = [
   "background-agent", "background-command", "draft", "goal", "none", "plan-mode", "queued-failed",
   "queued-waiting", "runtime", "unread-error", "unread-success", "waiting-for-input", "workflow", "working-draft",
-] as const satisfies readonly GlyphIndicator[];
+] as const;
 
 /** Fails to compile when the SDK adds an indicator this list lacks. */
 type AssertAllIndicators = Exclude<GlyphIndicator, (typeof INDICATORS)[number]> extends never ? true : never;

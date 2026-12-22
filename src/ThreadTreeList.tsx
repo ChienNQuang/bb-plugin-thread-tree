@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import { toast } from "sonner";
@@ -28,9 +28,9 @@ import {
   type PluginThreadActionsInlineItem,
   type PluginThreadListProps,
 } from "@get-bb/plugin-sdk/app";
-import { Icon } from "@/components/ui/icon";
-import { cn } from "@/lib/utils";
-import { usePortalScopeProps } from "@/lib/portal-scope";
+import { Icon } from "../components/ui/icon";
+import { cn } from "../lib/utils";
+import { usePortalScopeProps } from "../lib/portal-scope";
 import { useTapToOpenMenu } from "./useTapToOpenMenu";
 import { useThreadPullRequests } from "./useThreadPullRequests";
 import { useDiffStats } from "./useDiffStats";
@@ -105,7 +105,7 @@ import { ARCHIVE_CONFIRM_WAIT_MS } from "./archiveUndo";
 import { useSubagents, type ThreadSubagents } from "./useSubagents";
 import { useThreadSignals } from "./useThreadSignals";
 import { formatClock, runningSubtitle, signalTooltipLines, type ThreadSignals } from "./threadSignals";
-import { usePersistentChoice, usePersistentList, usePersistentRecord, usePersistentSet } from "./usePersistentSet";
+import { DEFAULT_STORAGE_PREFIX, StoragePrefixContext, usePersistentChoice, usePersistentList, usePersistentRecord, usePersistentSet } from "./usePersistentSet";
 import { useDragReorder, useFlipOrder } from "./useReorder";
 import { ReduceMotionContext, useStill } from "./motion";
 import { Collapse } from "./Collapse";
@@ -156,7 +156,50 @@ const STATUS_GROUP_TITLE: Record<string, string> = {
   done: "Done",
 };
 
-export function ThreadTreeList({ activeThreadId, isCompactViewport, onNavigate }: PluginThreadListProps) {
+export interface ThreadTreeTopContentContext {
+  readonly threads: readonly PluginSidebarThread[];
+  readonly subagents: ReadonlyMap<string, ThreadSubagents>;
+  readonly showSubagents: boolean;
+  readonly foldSections: boolean;
+  readonly isCompactViewport: boolean;
+  readonly isCollapsed: (key: string) => boolean;
+  readonly toggleCollapsed: (key: string) => void;
+}
+
+export type ThreadTreeListProps = Omit<PluginThreadListProps, "searchQuery"> & {
+  searchQuery?: string;
+  /** Optional content rendered above Needs You when not in flat search/filter mode. */
+  topContent?: ReactNode | ((ctx: ThreadTreeTopContentContext) => ReactNode);
+  /** Active non-pinned thread ids owned externally (e.g. by a top section) and excluded from the generic tree below. */
+  excludeThreadIds?: ReadonlySet<string>;
+  /** Extra active thread ids (e.g. rendered inside `topContent`) whose subagent counters should also load. */
+  extraSubagentThreadIds?: readonly string[];
+  /** Extra inline items merged into each thread row's context and overflow menus. */
+  rowInlineActions?: (thread: PluginSidebarThread) => readonly PluginThreadActionsInlineItem[] | undefined;
+  /** Optional localStorage prefix override (defaults to `bb-plugin-thread-tree:`). */
+  storagePrefix?: string;
+  /** Optional namespaced icon for Orchestrations (defaults to `thread-tree/network`). */
+  networkIconName?: string;
+};
+
+export function ThreadTreeList(props: ThreadTreeListProps) {
+  return (
+    <StoragePrefixContext.Provider value={props.storagePrefix ?? DEFAULT_STORAGE_PREFIX}>
+      <ThreadTreeListInner {...props} />
+    </StoragePrefixContext.Provider>
+  );
+}
+
+function ThreadTreeListInner({
+  activeThreadId,
+  isCompactViewport,
+  onNavigate,
+  topContent,
+  excludeThreadIds,
+  extraSubagentThreadIds,
+  rowInlineActions,
+  networkIconName = "thread-tree/network",
+}: ThreadTreeListProps) {
   const { status, threads, projects } = useSidebarThreads();
   const navigate = useBbNavigate();
   const collapsedThreads = usePersistentSet("collapsed-threads");
@@ -227,7 +270,15 @@ export function ThreadTreeList({ activeThreadId, isCompactViewport, onNavigate }
 
   const activeThreadIds = useMemo(() => threads.map((thread) => thread.id), [threads]);
   useArchiveUndo(activeThreadIds, status === "ready");
-  const activeForest = useMemo(() => buildForest(threads), [threads]);
+  const fullActiveForest = useMemo(() => buildForest(threads), [threads]);
+  const unownedActiveThreads = useMemo(
+    () => (excludeThreadIds && excludeThreadIds.size > 0 ? threads.filter((thread) => thread.isPinned || !excludeThreadIds.has(thread.id)) : threads),
+    [threads, excludeThreadIds],
+  );
+  const activeForest = useMemo(
+    () => (unownedActiveThreads === threads ? fullActiveForest : buildForest(unownedActiveThreads)),
+    [unownedActiveThreads, threads, fullActiveForest],
+  );
   const forest = useMemo(() => showArchived ? buildForest(listed.threads) : activeForest, [showArchived, listed.threads, activeForest]);
 
   const projectOrder = useMemo(
@@ -238,7 +289,7 @@ export function ThreadTreeList({ activeThreadId, isCompactViewport, onNavigate }
   const projectDrag = useDragReorder(projectOrder ?? [], setSavedProjectOrder);
   const shownProjectOrder = projectOrder && projectDrag.order;
   const sectionsRef = useRef<HTMLDivElement>(null);
-  const prThreads = useMemo(() => pullRequestThreads(activeForest, forest), [activeForest, forest]);
+  const prThreads = useMemo(() => pullRequestThreads(fullActiveForest, forest), [fullActiveForest, forest]);
   const { pullRequestsOf, pullRequestStatesOf, mergeEnvironmentOf, isLoading: pullRequestsLoading } = useThreadPullRequests(prThreads, sectionsRef);
   const draftIds = useSidebarThreadDraftIds();
   const olderShown = useCallback((groupKey: string) => flags.has(`older:${groupKey}`), [flags]);
@@ -321,7 +372,7 @@ export function ThreadTreeList({ activeThreadId, isCompactViewport, onNavigate }
   const orchestrationOf = useMemo(() => orchestrationTitle(threads), [threads]);
   const automations = useAutomations();
   const signalsOf = useThreadSignals(threads);
-  const descendantIdsOf = useCallback((threadId: string) => descendantsOf(activeForest, threadId).map((thread) => thread.id), [activeForest]);
+  const descendantIdsOf = useCallback((threadId: string) => descendantsOf(fullActiveForest, threadId).map((thread) => thread.id), [fullActiveForest]);
   const diffStatOf = useDiffStats(threads, descendantIdsOf);
   const pullRequestActions = usePullRequestActions({
     repos: useMemo(() => (folderItems ? [...folderItems.items, ...folderItems.snoozed].map((item) => item.pr.repo) : []), [folderItems]),
@@ -359,10 +410,29 @@ export function ThreadTreeList({ activeThreadId, isCompactViewport, onNavigate }
       pullRequestNumbers: pullRequestsOf(thread).map((pr) => pr.number),
     }));
   }, [statusFilter, threads, searchOpen, query, searchPool, projectById, pullRequestsOf]);
-  const shownThreads = useMemo(
-    () => (view.showSubagents ? threadsOnScreen({ flatList, recent, recentHidden, groups: groups.filter((group) => inactiveShown || !isInactiveGroup(group)).map((group) => group.older && olderShown(group.key) ? { ...group, rows: [...group.rows, ...group.older.rows] } : group), collapsed: collapsedGroups.values }) : []),
-    [flatList, recent, recentHidden, groups, olderShown, view.showSubagents, collapsedGroups.values, inactiveShown, isInactiveGroup],
-  );
+  const shownThreads = useMemo(() => {
+    if (!view.showSubagents) return [];
+    const base = threadsOnScreen({
+      flatList,
+      recent,
+      recentHidden,
+      groups: groups
+        .filter((group) => inactiveShown || !isInactiveGroup(group))
+        .map((group) => (group.older && olderShown(group.key) ? { ...group, rows: [...group.rows, ...group.older.rows] } : group)),
+      collapsed: collapsedGroups.values,
+    });
+    if (!extraSubagentThreadIds || extraSubagentThreadIds.length === 0 || flatList) return base;
+    const extraSet = new Set(extraSubagentThreadIds);
+    const seen = new Set(base.map((thread) => thread.id));
+    const merged = [...base];
+    for (const thread of threads) {
+      if (!thread.isArchived && !thread.isHidden && extraSet.has(thread.id) && !seen.has(thread.id)) {
+        seen.add(thread.id);
+        merged.push(thread);
+      }
+    }
+    return merged;
+  }, [flatList, recent, recentHidden, groups, olderShown, view.showSubagents, collapsedGroups.values, inactiveShown, isInactiveGroup, extraSubagentThreadIds, threads]);
   const subagents = useSubagents(shownThreads);
   const openSearch = useCallback(() => {
     setStatusFilter(null);
@@ -559,6 +629,7 @@ export function ThreadTreeList({ activeThreadId, isCompactViewport, onNavigate }
         now={now}
         onToggle={() => collapsedThreads.toggle(row.thread.id)}
         onOpen={open}
+        extraInlineActions={rowInlineActions?.(row.thread)}
       />
       {variant === "tree" && row.foldCounts ? (
         <FoldLine
@@ -613,6 +684,17 @@ export function ThreadTreeList({ activeThreadId, isCompactViewport, onNavigate }
         </FlatListSection>
       ) : (
       <>
+      {typeof topContent === "function"
+        ? topContent({
+            threads,
+            subagents,
+            showSubagents: view.showSubagents,
+            foldSections,
+            isCompactViewport,
+            isCollapsed: collapsedGroups.has,
+            toggleCollapsed: collapsedGroups.toggle,
+          })
+        : topContent}
       <NeedsYouSection
         items={needsYou.items}
         isCollapsed={foldSections || collapsedGroups.has("needs-you")}
@@ -745,7 +827,7 @@ export function ThreadTreeList({ activeThreadId, isCompactViewport, onNavigate }
         <section aria-label="Orchestrations" data-orchestrations="">
           <GroupHeader
             title="Orchestrations"
-            icon={<Icon name="thread-tree/network" fallback="Layers" aria-hidden className="size-3.5" />}
+            icon={<Icon name={networkIconName} fallback="Layers" aria-hidden className="size-3.5" />}
             isCollapsed={collapsedGroups.has("orchestrations")}
             count={orchestrationList.length}
             onToggle={() => collapsedGroups.toggle("orchestrations")}
@@ -1102,6 +1184,7 @@ function ThreadRowView({
   now,
   onToggle,
   onOpen,
+  extraInlineActions,
 }: {
   row: TreeRow<PluginSidebarThread>;
   forest: Forest<PluginSidebarThread>;
@@ -1135,6 +1218,7 @@ function ThreadRowView({
   now: number;
   onToggle: () => void;
   onOpen: (thread: PluginSidebarThread, event: MouseEvent) => void;
+  extraInlineActions?: readonly PluginThreadActionsInlineItem[];
 }) {
   const { thread, depth } = row;
   const descendants = useMemo(() => descendantsOf(forest, thread.id), [forest, thread.id]);
@@ -1177,9 +1261,13 @@ function ThreadRowView({
 
   const heightPx = rowHeightPx(isCompactViewport, 2) + (subtitle ? 16 : 0);
   const stopInline = useStopInlineAction(thread);
+  const inlineActions = useMemo<PluginThreadActionsInlineItem[] | undefined>(() => {
+    if (!stopInline?.length && !extraInlineActions?.length) return undefined;
+    return [...(stopInline ?? []), ...(extraInlineActions ?? [])];
+  }, [stopInline, extraInlineActions]);
 
   return (
-    <ThreadActionsContextMenu thread={target} inline={stopInline}>
+    <ThreadActionsContextMenu thread={target} inline={inlineActions}>
       <div
         role={isTree ? "treeitem" : "listitem"}
         aria-level={isTree ? depth + 1 : undefined}
@@ -1315,7 +1403,7 @@ function ThreadRowView({
               <ArchiveButton thread={target} />
               <ThreadActionsMenu
                 thread={target}
-                inline={stopInline}
+                inline={inlineActions}
                 onOpenChange={setMenuOpen}
                 align="start"
                 trigger={(props) => (
@@ -1974,7 +2062,7 @@ function untinted(provider: RowProvider | undefined, id: string) {
 
 function toActionTarget(thread: PluginSidebarThread): PluginThreadActionTarget {
   const environmentId = thread.environment?.id ?? null;
-  return {
+  const target = {
     id: thread.id,
     projectId: thread.projectId,
     parentThreadId: thread.parentThreadId,
@@ -1983,9 +2071,13 @@ function toActionTarget(thread: PluginSidebarThread): PluginThreadActionTarget {
     pinnedAt: thread.pinnedAt,
     sectionId: thread.sectionId,
     isUnread: thread.isUnread,
+    isHidden: thread.isHidden,
     status: thread.status,
-    environment: environmentId ? { id: environmentId, path: thread.environment?.path ?? null } : null,
+    environment: environmentId
+      ? { id: environmentId, path: thread.environment?.path ?? null, status: "ready" as const, hostLifecycle: "active" as const }
+      : null,
   };
+  return target as PluginThreadActionTarget;
 }
 
 function useMediaQuery(query: string): boolean {

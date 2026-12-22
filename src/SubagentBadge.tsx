@@ -1,5 +1,5 @@
 import * as HoverCard from "@radix-ui/react-hover-card";
-import { usePortalScopeProps } from "@/lib/portal-scope";
+import { usePortalScopeProps } from "../lib/portal-scope";
 import type { SubagentState } from "./subagents";
 import { effectiveState, summarize, type TreeThread } from "./tree";
 import type { ThreadSubagents } from "./useSubagents";

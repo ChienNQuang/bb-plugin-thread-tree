@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useBbNavigate, useRpc } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
-import { Icon } from "@/components/ui/icon";
-import { cn } from "@/lib/utils";
-import { usePortalScopeProps } from "@/lib/portal-scope";
+import { Icon } from "../components/ui/icon";
+import { cn } from "../lib/utils";
+import { usePortalScopeProps } from "../lib/portal-scope";
 import { useTapToOpenMenu } from "./useTapToOpenMenu";
 import type { rpcContract } from "../server";
 import {

@@ -1,5 +1,5 @@
 import { useState, type FocusEvent, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "../lib/utils";
 import { hoverActionsClass, STRIP_END_PAD_PX, STRIP_GAP_PX } from "./rowActions";
 import { ROW_FADE_ACTIVE, ROW_FADE_GRADIENT, ROW_FADE_HOVER, ROW_FADE_SOLID } from "./rowStyles";
 

@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "../lib/utils";
 import { useStill } from "./motion";
 import type { SubagentState } from "./subagents";
 import type { DotState } from "./tree";

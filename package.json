@@ -3,6 +3,12 @@
   "version": "0.2.37",
   "type": "module",
   "license": "MIT",
+  "exports": {
+    ".": "./app.tsx",
+    "./ui": "./src/composable.ts",
+    "./contract": "./src/contract-exports.ts",
+    "./assets/network.svg": "./assets/network.svg"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/ChienNQuang/bb-plugin-thread-tree.git"

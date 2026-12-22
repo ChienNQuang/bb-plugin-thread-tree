@@ -5,8 +5,8 @@ import {
   useRpc,
 } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
-import { Icon } from "@/components/ui/icon";
-import { cn } from "@/lib/utils";
+import { Icon } from "../components/ui/icon";
+import { cn } from "../lib/utils";
 import type { rpcContract } from "../server";
 import { automationDot, sortAutomations, type AutomationAction, type AutomationSummary } from "./automations";
 import { GroupHeader, type HeaderMenuItem } from "./GroupHeader";

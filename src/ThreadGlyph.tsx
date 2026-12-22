@@ -1,5 +1,5 @@
 import { experimental_ThreadStatusGlyph as ThreadStatusGlyph, type PluginSidebarThreadIndicator, type PluginSidebarThreadRowStatus } from "@get-bb/plugin-sdk/app";
-import { cn } from "@/lib/utils";
+import { cn } from "../lib/utils";
 import { useStill } from "./motion";
 import { statusLook } from "./statusLook";
 import { glyphMotionClass, type RowGlyph } from "./statusGlyph";

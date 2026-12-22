@@ -1,8 +1,8 @@
 import * as ContextMenu from "@radix-ui/react-context-menu";
-import { Icon } from "@/components/ui/icon";
-import { usePortalScopeProps } from "@/lib/portal-scope";
+import { Icon } from "../components/ui/icon";
+import { usePortalScopeProps } from "../lib/portal-scope";
 import { useCallback, useState } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "../lib/utils";
 import { HeaderMenuOpenContext } from "./headerMenu";
 import { headerChevronMotion, TOUCH_DIMMED } from "./rowStyles";
 import { useStill } from "./motion";
