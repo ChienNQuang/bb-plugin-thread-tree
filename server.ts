@@ -244,7 +244,7 @@ export default async function plugin(bb: BbPluginApi) {
   };
   const dirtyThreadIds = async (threadIds: string[]) => {
     if (threadIds.length === 0) return [];
-    const threads = await inChunks(threadIds, (chunk) => bb.sdk.threads.list({ threadIds: chunk, includeHidden: true, archived: false }));
+    const threads = await inChunks(threadIds, (chunk) => bb.sdk.threads.list({ threadIds: chunk, includeHidden: true, archived: false, limit: chunk.length }));
     const environmentIds = [...new Set(threads.flatMap((thread) => thread.environmentId ? [thread.environmentId] : []))];
     const worktrees = (await Promise.all(environmentIds.map(async (environmentId) => {
       const environment = await bb.sdk.environments.get({ environmentId }).catch(() => null);
@@ -343,7 +343,7 @@ export default async function plugin(bb: BbPluginApi) {
       const claim = claims.take(claimId);
       if (claim) {
         await releaseUnarchived(claim, async (threadIds) =>
-          (await inChunks([...threadIds], (chunk) => bb.sdk.threads.list({ threadIds: chunk, includeHidden: true, archived: true }))).map((thread) => thread.id),
+          (await inChunks([...threadIds], (chunk) => bb.sdk.threads.list({ threadIds: chunk, includeHidden: true, archived: true, limit: chunk.length }))).map((thread) => thread.id),
         );
       }
       return { ok: true as const };
